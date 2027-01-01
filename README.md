@@ -1,12 +1,12 @@
-# SnakeGame
+# First-Try
 
-Ett litet Snake-spel för webbläsaren, i en tecknad sommarträdgård.
+Ett litet Snake-spel i neon för webbläsaren. Spelplanen anpassar sig efter fönstret.
 
 ## Spela
 
 Ladda ner `index.html` och öppna filen i en webbläsare. Inget behöver installeras.
 
 - **Dator:** piltangenterna eller WASD, mellanslag för att starta och pausa
-- **Mobil:** svep över spelplanen eller använd knapparna på skärmen
+- **Mobil:** svep var som helst på skärmen, pausa med knappen uppe till höger
 
-Farten ändras med `START`, `MIN` och `FASTER` högst upp i skriptet i `index.html`. Spelplanens storlek ändras med `N` längre ner.
+Svårighetsgraden ändras med värdena högst upp i skriptet i `index.html`.

@@ -4,246 +4,252 @@
 <meta charset="utf-8">
 <title>Snake</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600&family=Nunito:wght@600;700&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Tilt+Neon&family=Chakra+Petch:wght@500;600&display=swap">
 <style>
 *{box-sizing:border-box;min-width:0}
 html,body{height:100%}
-body{margin:0;overflow-x:clip;position:relative}
-button{font:inherit;border:0;cursor:pointer;touch-action:manipulation;user-select:none;-webkit-user-select:none}
-canvas{display:block;width:100%;aspect-ratio:1;touch-action:none}
+body{margin:0;overflow:hidden;color-scheme:dark;background:linear-gradient(#14061d,#4a0f4c);color:#f7e9ff;font:500 16px/1.2 "Chakra Petch",sans-serif;
+display:flex;flex-direction:column;gap:10px;padding:10px 12px 14px;touch-action:none;user-select:none;-webkit-user-select:none}
+header{display:flex;align-items:center;gap:clamp(12px,3vw,28px)}
+h1{margin:0 auto 0 4px;font:400 clamp(32px,7vw,46px)/1 "Tilt Neon",sans-serif;color:#ffd9ea;text-shadow:0 0 6px #ff2e88,0 0 20px #ff2e88}
+b{font-size:24px;font-weight:600;color:#ffe14a;font-variant-numeric:tabular-nums;margin-left:4px}
+button{font:inherit;font-weight:600;border:0;cursor:pointer;touch-action:manipulation}
+#pause{width:44px;height:44px;border-radius:10px;background:#351648;color:#8cecff;display:grid;place-items:center;box-shadow:inset 0 2px 0 #7b479a}
+#pause svg{width:20px;fill:currentColor}
+#stage{flex:1;min-height:0;display:grid;place-items:center;position:relative}
+canvas{display:block;border-radius:10px;box-shadow:0 0 0 4px #241033,0 0 0 6px #ff2e88,0 0 30px #ff2e8888}
+#overlay{position:absolute;left:50%;bottom:9%;translate:-50%;width:max-content;max-width:88%;display:grid;gap:12px;justify-items:center;text-align:center;
+background:#14061d;padding:16px 24px 20px;border-radius:12px;box-shadow:0 0 0 2px #27e0ff,0 0 26px #27e0ff66}
 #overlay[hidden]{display:none}
-p,h1{margin:0}
-.pad svg{display:block;width:45%;margin:auto;fill:currentColor}
-.back{position:fixed;inset:0;width:100%;height:100%}
+#message{margin:0;font-size:19px}
+#start{min-height:48px;padding:0 28px;font-size:18px;background:#27e0ff;color:#14061d;border-radius:8px}
+#start:hover{background:#86eeff}
+button:focus-visible{outline:3px solid #fff;outline-offset:3px}
+@media(max-width:420px){header{font-size:14px}b{font-size:20px}}
+</style>
+</head>
+<body>
+<header>
+  <h1>Snake</h1>
+  <span>Poäng <b id="score">0</b></span>
+  <span>Rekord <b id="best">0</b></span>
+  <button id="pause" aria-label="Pausa eller fortsätt"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h5v16H5zM14 4h5v16h-5z"/></svg></button>
+</header>
+<div id="stage">
+  <canvas id="canvas" role="img" aria-label="Spelplan"></canvas>
+  <div id="overlay"><p id="message" aria-live="polite">Ät körsbären. Krocka inte!</p><button id="start">Starta</button></div>
+</div>
 
-main{--b:max(260px,min(92vw,100dvh - 318px,620px));position:relative;min-height:100%;display:grid;grid-template-columns:var(--b);place-content:center;gap:14px;padding:12px 0}
-.top{display:flex;align-items:end;justify-content:space-between;gap:12px}
-.scores{display:flex;gap:18px;text-align:right}
-.scores b{display:block;font-variant-numeric:tabular-nums}
-.board{position:relative}
-#overlay{position:absolute;left:50%;bottom:7%;translate:-50%;width:max-content;max-width:88%;display:grid;gap:10px;justify-items:center;text-align:center}
-#start{min-height:48px;padding:0 28px}
-.pad{display:grid;grid-template:"p u ." 54px "l d r" 54px / 72px 72px 72px;gap:8px;justify-content:center}
-.pad button:nth-child(1){grid-area:u}.pad button:nth-child(2){grid-area:l}.pad button:nth-child(3){grid-area:d}.pad button:nth-child(4){grid-area:r}#pause{grid-area:p}
-.help{text-align:center;font-size:14px}
-@media(min-aspect-ratio:11/10){main{--b:max(260px,min(100dvh - 84px,100vw - 360px,760px));grid-template-columns:var(--b) 240px;column-gap:44px;grid-template-rows:1fr auto auto 1fr;align-items:center}
-.board{grid-area:1/1/5/2}.top{grid-area:2/2;flex-direction:column;align-items:start;gap:18px}.scores{text-align:left;gap:32px}.pad{grid-area:3/2;justify-content:start}.help{grid-area:4/2;text-align:left;align-self:start}}
+<script>
+// Ändra de här värdena för att göra spelet lättare eller svårare.
+const CELLS = 400;       // ungefärligt antal rutor, fler ger mer plats och mindre figurer
+const START_SPEED = 150; // millisekunder per steg, lägre är snabbare
+const MIN_SPEED = 70;    // snabbaste möjliga tempo
+const SPEED_UP = 3;      // hur mycket snabbare det går per körsbär
 
-body{color-scheme:light;background:#3f9a4b;color:#16351f;font:600 16px/1.4 Nunito,sans-serif}
-h1{font:600 clamp(40px,8vw,60px)/.95 Fredoka,sans-serif;color:#16351f}
-.scores b{font:600 30px/1 Fredoka,sans-serif}
-.board{padding:clamp(10px,2.4vw,18px);background:#b8713a;border-radius:26px;box-shadow:inset 0 5px 0 #dd9a5c,inset 0 -7px 0 #8d5027,0 12px 0 #2b6f38}
-canvas{border-radius:14px}
-#overlay{background:#fffdf2;padding:16px 22px 20px;border-radius:22px;box-shadow:0 6px 0 #1f5a2c}
-#message{font:500 20px/1.2 Fredoka,sans-serif}
-#start{font:600 20px Fredoka,sans-serif;background:#d92f35;color:#fff;border-radius:99px;box-shadow:0 5px 0 #96181f}
-#start:hover{background:#c7262d}
-.pad button{background:#fffdf2;color:#16351f;border-radius:18px;box-shadow:0 5px 0 #1f5a2c}
-#pause{background:#ffd23e;font-weight:700}
-.pad button:active,#start:active{transform:translateY(4px);box-shadow:0 1px 0 #1f5a2c}
-.help{color:#fff;background:#1f5a2c;border-radius:14px;padding:5px 14px;justify-self:center}
-button:focus-visible{outline:3px solid #16351f;outline-offset:3px}
-@media(min-aspect-ratio:11/10){.help{justify-self:start}}
-</style></head><body>
-<svg class="back" viewBox="0 0 1200 800" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
-<defs><linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#7fd0f2"/><stop offset="1" stop-color="#d9f3ee"/></linearGradient></defs>
-<path fill="url(#sky)" d="M0 0h1200v460H0z"/><circle cx="1010" cy="120" r="62" fill="#ffe27a"/>
-<g fill="#fff"><path d="M90 150a34 34 0 0 1 60-24 44 44 0 0 1 82 8 30 30 0 0 1 8 58H110a24 24 0 0 1-20-42z"/><path d="M700 92a26 26 0 0 1 46-18 34 34 0 0 1 62 8 23 23 0 0 1 4 44H716a19 19 0 0 1-16-34z"/></g>
-<path fill="#a9dba0" d="M0 330C180 210 340 240 520 320S900 200 1200 320V800H0z"/><path fill="#7cc67a" d="M0 430C240 320 420 420 640 420S1000 330 1200 420V800H0z"/><path fill="#54ae5b" d="M0 560C260 480 520 560 760 530S1060 490 1200 530V800H0z"/>
-<g fill="#3c9449"><circle cx="40" cy="560" r="78"/><circle cx="130" cy="600" r="62"/><circle cx="1170" cy="540" r="92"/><circle cx="1070" cy="600" r="64"/></g>
-<g fill="#d92f35"><circle cx="30" cy="545" r="10"/><circle cx="85" cy="590" r="10"/><circle cx="140" cy="575" r="10"/><circle cx="1150" cy="510" r="10"/><circle cx="1110" cy="570" r="10"/><circle cx="1180" cy="570" r="10"/></g></svg>
-<main>
-<div class="top"><h1>Snake</h1><div class="scores"><span>Poäng <b id="score">0</b></span><span>Rekord <b id="best">0</b></span></div></div><div class="board"><canvas id="canvas" width="960" height="960" role="img" aria-label="Spelplan"></canvas>
-<div id="overlay"><p id="message" aria-live="polite">Ät äpplena. Krocka inte!</p><button id="start">Starta</button></div></div><div class="pad" role="group" aria-label="Styrkors">
-<button data-key="ArrowUp" aria-label="Upp"><svg viewBox="0 0 24 24"><path d="M12 6l8 11H4z"/></svg></button>
-<button data-key="ArrowLeft" aria-label="Vänster"><svg viewBox="0 0 24 24"><path d="M6 12l11-8v16z"/></svg></button>
-<button data-key="ArrowDown" aria-label="Ner"><svg viewBox="0 0 24 24"><path d="M12 18L4 7h16z"/></svg></button>
-<button data-key="ArrowRight" aria-label="Höger"><svg viewBox="0 0 24 24"><path d="M18 12L7 20V4z"/></svg></button>
-<button id="pause">Paus</button></div><p class="help">Piltangenter, WASD eller svep. Mellanslag pausar.</p></main><script>
-// Spelmotor. draw(ctx, game, cell) ritas av respektive tema.
-function startSnake({ size, key, demo, draw }) {
-  const START = 150, MIN = 70, FASTER = 3;
-  const $ = id => document.getElementById(id);
-  const canvas = $('canvas'), ctx = canvas.getContext('2d'), cell = canvas.width / size;
-  const calm = matchMedia('(prefers-reduced-motion: reduce)');
-  const DIRS = { ArrowUp: [0, -1], ArrowDown: [0, 1], ArrowLeft: [-1, 0], ArrowRight: [1, 0], w: [0, -1], s: [0, 1], a: [-1, 0], d: [1, 0] };
-  const same = (a, b) => a[0] === b[0] && a[1] === b[1];
-  const g = { state: 'ready', snake: demo.snake, tail: demo.snake.at(-1), dir: demo.dir, apple: demo.apple, score: 0, t: 1, now: 0, ate: null, size };
-  let queue = [], timer, stepAt = 0, delay = START, best = 0;
-  try { best = Number(localStorage.getItem(key)) || 0; } catch {}
-  $('best').textContent = best;
+const S = 48; // rutans storlek i canvasens egna pixlar
+const $ = id => document.getElementById(id);
+const canvas = $('canvas'), ctx = canvas.getContext('2d'), stage = $('stage');
+const calm = matchMedia('(prefers-reduced-motion: reduce)');
+const DIRECTIONS = {
+  ArrowUp: [0, -1], ArrowDown: [0, 1], ArrowLeft: [-1, 0], ArrowRight: [1, 0],
+  w: [0, -1], s: [0, 1], a: [-1, 0], d: [1, 0]
+};
+const same = (a, b) => a[0] === b[0] && a[1] === b[1];
 
-  function placeApple() {
-    const free = [];
-    for (let x = 0; x < size; x++) for (let y = 0; y < size; y++) if (!g.snake.some(p => same(p, [x, y]))) free.push([x, y]);
-    g.apple = free[Math.floor(Math.random() * free.length)];
-  }
-  function reset() {
-    const m = Math.floor(size / 2);
-    g.snake = [[m, m], [m - 1, m], [m - 2, m]];
-    g.tail = g.snake[2]; g.dir = [1, 0]; g.score = 0; g.ate = null; queue = [];
-    $('score').textContent = 0;
-    placeApple();
-  }
-  function turn(next) {
-    const last = queue.at(-1) || g.dir;
-    if (g.state !== 'playing' || queue.length > 1 || next[0] === last[0] || next[1] === last[1]) return;
-    queue.push(next);
-  }
-  function wait() {
-    stepAt = performance.now();
-    delay = Math.max(MIN, START - g.score * FASTER);
-    timer = setTimeout(step, delay);
-  }
-  function step() {
-    g.dir = queue.shift() || g.dir;
-    const head = [g.snake[0][0] + g.dir[0], g.snake[0][1] + g.dir[1]], eats = same(head, g.apple);
-    const body = eats ? g.snake : g.snake.slice(0, -1);
-    if (head.some(v => v < 0 || v >= size) || body.some(p => same(p, head))) return finish('Krock!');
-    g.tail = g.snake.at(-1);
-    g.snake = [head, ...body];
-    if (eats) {
-      g.ate = { at: performance.now(), p: head };
-      $('score').textContent = ++g.score;
-      placeApple();
-      if (!g.apple) return finish('Du vann!');
-    }
-    wait();
-  }
-  function show(message, button) {
-    $('message').textContent = message;
-    $('start').textContent = button;
-    $('overlay').hidden = false;
-    $('start').focus({ preventScroll: true });
-  }
-  function finish(text) {
-    g.state = 'over';
-    const record = g.score > best;
-    if (record) { $('best').textContent = best = g.score; try { localStorage.setItem(key, best); } catch {} }
-    show(`${text} ${g.score} poäng.${record ? ' Nytt rekord!' : ''}`, 'Spela igen');
-  }
-  function play() {
-    if (g.state === 'playing') return;
-    if (g.state !== 'paused') reset();
-    g.state = 'playing';
-    $('overlay').hidden = true;
-    wait();
-  }
-  function pause() {
-    if (g.state !== 'playing') return;
-    clearTimeout(timer);
-    g.state = 'paused';
-    show('Paus', 'Fortsätt');
-  }
-  const toggle = () => g.state === 'playing' ? pause() : play();
+let cols, rows, snake, tail, direction, cherry, eaten = null, score = 0;
+let state = 'ready'; // ready, playing, paused eller over
+let queue = [], timer, stepAt = 0, delay = START_SPEED, best = 0;
+try { best = Number(localStorage.getItem('snake-neon')) || 0; } catch {}
+$('best').textContent = best;
 
-  $('start').addEventListener('click', play);
-  $('pause').addEventListener('click', toggle);
-  for (const b of document.querySelectorAll('[data-key]')) b.addEventListener('pointerdown', () => turn(DIRS[b.dataset.key]));
-  for (const b of document.querySelectorAll('[data-key]')) b.addEventListener('click', e => { if (!e.detail) turn(DIRS[b.dataset.key]); });
-  document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); });
-  addEventListener('blur', pause);
-  document.addEventListener('keydown', e => {
-    if (e.ctrlKey || e.metaKey || e.altKey) return;
-    const d = DIRS[e.key.length === 1 ? e.key.toLowerCase() : e.key];
-    if (d) { e.preventDefault(); turn(d); }
-    else if (e.key === ' ') { e.preventDefault(); if (!e.repeat) toggle(); }
-  });
-  let touch = null;
-  canvas.addEventListener('pointerdown', e => { touch = [e.clientX, e.clientY]; });
-  canvas.addEventListener('pointermove', e => {
-    if (!touch) return;
-    const dx = e.clientX - touch[0], dy = e.clientY - touch[1];
-    if (Math.max(Math.abs(dx), Math.abs(dy)) < 24) return;
-    turn(Math.abs(dx) > Math.abs(dy) ? [Math.sign(dx), 0] : [0, Math.sign(dy)]);
-    touch = [e.clientX, e.clientY];
-  });
-  for (const type of ['pointerup', 'pointercancel']) addEventListener(type, () => { touch = null; });
-
-  (function frame() {
-    const now = performance.now();
-    g.now = calm.matches ? 0 : now;
-    if (g.state === 'playing') g.t = calm.matches ? 1 : Math.min(1, (now - stepAt) / delay);
-    else if (g.state !== 'paused') g.t = 1;
-    g.burst = g.ate && !calm.matches ? Math.min(1, (now - g.ate.at) / 450) : 1;
-    draw(ctx, g, cell);
-    requestAnimationFrame(frame);
-  })();
-  return g;
+// Väljer antal kolumner och rader så att spelplanen fyller fönstret.
+function chooseGrid() {
+  const w = stage.clientWidth - 12, h = stage.clientHeight - 12, cell = Math.sqrt(w * h / CELLS);
+  cols = Math.max(12, Math.round(w / cell));
+  rows = Math.max(10, Math.round(h / cell));
+  canvas.width = cols * S;
+  canvas.height = rows * S;
 }
-// Ormens mittlinje i rutor, huvudet först. Glider mjukt mellan stegen.
-function spine(g) {
-  const mix = (a, b) => [a[0] + (b[0] - a[0]) * g.t + .5, a[1] + (b[1] - a[1]) * g.t + .5];
-  const s = g.snake;
-  return [mix(s[1], s[0]), ...s.slice(1).map(p => [p[0] + .5, p[1] + .5]), mix(g.tail, s.at(-1))];
+function fit() {
+  const cell = Math.min((stage.clientWidth - 12) / cols, (stage.clientHeight - 12) / rows);
+  canvas.style.width = cols * cell + 'px';
+  canvas.style.height = rows * cell + 'px';
 }
-{
-  const N = 16, S = 960 / N, lawn = document.createElement('canvas');
-  lawn.width = lawn.height = 960;
-  {
-    const c = lawn.getContext('2d');
-    for (let x = 0; x < N; x++) for (let y = 0; y < N; y++) { c.fillStyle = (x + y) % 2 ? '#8ed06c' : '#9bd978'; c.fillRect(x * S, y * S, S, S); }
-    const rnd = n => { const v = Math.sin(n * 91.7) * 4375.5; return v - Math.floor(v); };
-    c.lineCap = 'round';
-    for (let i = 0; i < 46; i++) { // grästuvor
-      const x = 20 + rnd(i) * 920, y = 20 + rnd(i + 99) * 920;
-      c.strokeStyle = '#78bd5a'; c.lineWidth = 5; c.beginPath();
-      for (const k of [-1, 0, 1]) { c.moveTo(x + k * 4, y); c.lineTo(x + k * 10, y - 13 + Math.abs(k) * 4); }
-      c.stroke();
-    }
-    for (let i = 0; i < 9; i++) { // små tusenskönor
-      const x = 30 + rnd(i + 300) * 900, y = 30 + rnd(i + 400) * 900;
-      c.fillStyle = '#fff'; for (let k = 0; k < 5; k++) { c.beginPath(); c.arc(x + Math.cos(k * 1.257) * 7, y + Math.sin(k * 1.257) * 7, 5, 0, 7); c.fill(); }
-      c.fillStyle = '#ffd23e'; c.beginPath(); c.arc(x, y, 5, 0, 7); c.fill();
-    }
-  }
-  const dot = (c, x, y, r, f) => { c.fillStyle = f; c.beginPath(); c.arc(x, y, Math.max(0, r), 0, 7); c.fill(); };
-  function beads(g) { // punkter längs ormen med avstånd från huvudet
-    const p = spine(g), out = []; let d = 0;
-    for (let i = 0; i < p.length - 1; i++) {
-      const [a, b] = [p[i], p[i + 1]], len = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.ceil(len / .1);
-      for (let k = 0; k < n; k++) out.push([(a[0] + (b[0] - a[0]) * k / n) * S, (a[1] + (b[1] - a[1]) * k / n) * S, d + len * k / n]);
-      d += len;
-    }
-    for (const q of out) q[3] = S * .36 * Math.min(1, .35 + (d - q[2]) * .45);
-    return out.reverse();
-  }
-  startSnake({
-    size: N, key: 'snake-tradgard',
-    demo: { snake: [[11,4],[10,4],[9,4],[8,4],[7,4],[7,5],[7,6],[6,6],[5,6],[4,6],[4,5],[4,4],[4,3],[3,3],[2,3]], dir: [1,0], apple: [13,4] },
-    draw(c, g) {
-      c.drawImage(lawn, 0, 0);
-      const b = beads(g), [dx, dy] = g.dir, [hx, hy] = b.at(-1);
-      if (g.apple) {
-        const x = (g.apple[0] + .5) * S, y = (g.apple[1] + .53) * S, r = S * .33 * (1 + Math.sin(g.now / 260) * .04);
-        c.fillStyle = '#5fa548'; c.beginPath(); c.ellipse(x + 6, y + r * .85, r, r * .4, 0, 0, 7); c.fill();
-        dot(c, x - r * .3, y, r * .82, '#d92f35'); dot(c, x + r * .3, y, r * .82, '#c0222a'); dot(c, x - r * .15, y, r * .8, '#d92f35');
-        c.fillStyle = '#ff9a8f'; c.beginPath(); c.ellipse(x - r * .55, y - r * .3, r * .17, r * .28, .5, 0, 7); c.fill();
-        c.strokeStyle = '#6d3f1d'; c.lineWidth = 6; c.lineCap = 'round'; c.beginPath(); c.moveTo(x, y - r * .6); c.quadraticCurveTo(x, y - r, x + 5, y - r * 1.3); c.stroke();
-        c.fillStyle = '#2f8a3d'; c.beginPath(); c.ellipse(x + r * .5, y - r * 1.05, r * .42, r * .2, -.5, 0, 7); c.fill();
-      }
-      for (const [x, y, , r] of b) dot(c, x + 5, y + 10, r + 2, '#5fa548');
-      for (const [x, y, , r] of b) dot(c, x, y, r + 4, '#8a4a12');
-      for (const [x, y, d, r] of b) dot(c, x, y, r, d > .7 && d % 1 < .38 ? '#f0812b' : '#ffcf33');
-      for (const [x, y, d, r] of b) if (d > .5) dot(c, x - r * .3, y - r * .38, r * .2, '#ffeb9a');
-      if (g.state !== 'over' && Math.sin(g.now / 210) > .2) { // tunga
-        c.strokeStyle = '#d92f35'; c.lineWidth = 6; c.lineCap = 'round'; c.beginPath();
-        const tx = hx + dx * S * .72, ty = hy + dy * S * .72;
-        c.moveTo(hx + dx * S * .3, hy + dy * S * .3); c.lineTo(tx, ty);
-        for (const k of [-1, 1]) { c.moveTo(tx, ty); c.lineTo(tx + dx * 9 + dy * k * 8, ty + dy * 9 + dx * k * 8); }
-        c.stroke();
-      }
-      dot(c, hx, hy, S * .47, '#8a4a12'); dot(c, hx, hy, S * .41, '#ffcf33');
-      for (const k of [-1, 1]) {
-        const ex = hx + dx * S * .1 + dy * k * S * .23, ey = hy + dy * S * .1 + dx * k * S * .23;
-        if (g.state === 'over') { c.strokeStyle = '#3b2108'; c.lineWidth = 5; c.beginPath(); c.moveTo(ex - 7, ey - 7); c.lineTo(ex + 7, ey + 7); c.moveTo(ex + 7, ey - 7); c.lineTo(ex - 7, ey + 7); c.stroke(); }
-        else { dot(c, ex, ey, S * .16, '#fff'); dot(c, ex + dx * 4, ey + dy * 4, S * .085, '#3b2108'); }
-      }
-      if (g.burst < 1) for (let k = 0; k < 8; k++) {
-        const a = k * .785, r = S * (.4 + g.burst * .9);
-        dot(c, (g.ate.p[0] + .5) * S + Math.cos(a) * r, (g.ate.p[1] + .5) * S + Math.sin(a) * r, 9 * (1 - g.burst), k % 2 ? '#fff' : '#d92f35');
-      }
-    }
-  });
+// Ormen som visas innan första spelet.
+function pose() {
+  const x = Math.floor((cols - 10) / 2), y = Math.max(1, Math.floor(rows * .2));
+  snake = [[7,2],[6,2],[5,2],[4,2],[4,1],[4,0],[3,0],[2,0],[1,0],[1,1],[1,2],[1,3],[0,3]].map(p => [p[0] + x, p[1] + y]);
+  tail = snake.at(-1);
+  direction = [1, 0];
+  cherry = [x + 9, y + 2];
 }
-</script></body></html>
+function reset() {
+  chooseGrid();
+  fit();
+  const x = Math.floor(cols / 2), y = Math.floor(rows / 2);
+  snake = [[x, y], [x - 1, y], [x - 2, y]]; // huvudet ligger först
+  tail = snake[2];
+  direction = [1, 0];
+  queue = [];
+  eaten = null;
+  $('score').textContent = score = 0;
+  placeCherry();
+}
+function placeCherry() {
+  const free = [];
+  for (let x = 0; x < cols; x++)
+    for (let y = 0; y < rows; y++)
+      if (!snake.some(p => same(p, [x, y]))) free.push([x, y]);
+  cherry = free[Math.floor(Math.random() * free.length)]; // undefined om planen är full
+}
+function turn(next) {
+  const last = queue.at(-1) || direction;
+  // Strunta i samma riktning och i att vända rakt bakåt.
+  if (state !== 'playing' || queue.length > 1 || next[0] === last[0] || next[1] === last[1]) return;
+  queue.push(next);
+}
+function schedule() {
+  stepAt = performance.now();
+  delay = Math.max(MIN_SPEED, START_SPEED - score * SPEED_UP);
+  timer = setTimeout(step, delay);
+}
+function step() {
+  direction = queue.shift() || direction;
+  const head = [snake[0][0] + direction[0], snake[0][1] + direction[1]], eats = same(head, cherry);
+  const body = eats ? snake : snake.slice(0, -1);
+  const hitWall = head[0] < 0 || head[1] < 0 || head[0] >= cols || head[1] >= rows;
+  if (hitWall || body.some(p => same(p, head))) return finish('Krock!');
+  tail = snake.at(-1);
+  snake = [head, ...body];
+  if (eats) {
+    eaten = { at: performance.now(), p: head };
+    $('score').textContent = ++score;
+    placeCherry();
+    if (!cherry) return finish('Du vann!');
+  }
+  schedule();
+}
+function show(message, button) {
+  $('message').textContent = message;
+  $('start').textContent = button;
+  $('overlay').hidden = false;
+  $('start').focus({ preventScroll: true });
+}
+function finish(text) {
+  state = 'over';
+  const record = score > best;
+  if (record) {
+    $('best').textContent = best = score;
+    try { localStorage.setItem('snake-neon', best); } catch {}
+  }
+  show(`${text} ${score} poäng.${record ? ' Nytt rekord!' : ''}`, 'Spela igen');
+}
+function play() {
+  if (state === 'playing') return;
+  if (state !== 'paused') reset();
+  state = 'playing';
+  $('overlay').hidden = true;
+  schedule();
+}
+function pause() {
+  if (state !== 'playing') return;
+  clearTimeout(timer);
+  state = 'paused';
+  show('Paus', 'Fortsätt');
+}
+const toggle = () => state === 'playing' ? pause() : play();
+
+// Glöd med flera genomskinliga lager, snabbare än oskärpa på mobiler.
+function glow(path, color, core, width) {
+  ctx.lineCap = ctx.lineJoin = 'round';
+  ctx.strokeStyle = color;
+  for (const [k, alpha] of [[3, .1], [2.2, .14], [1.5, .3], [1, 1]]) {
+    ctx.globalAlpha = alpha; ctx.lineWidth = width * k;
+    path(); ctx.stroke();
+  }
+  ctx.strokeStyle = core; ctx.lineWidth = width * .36;
+  path(); ctx.stroke();
+}
+function dot(x, y, r, color) {
+  ctx.fillStyle = color; ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.fill();
+}
+let t = 1; // hur långt ormen har glidit mot nästa ruta, 0 till 1
+function draw(now) {
+  const { width: W, height: H } = canvas;
+  ctx.fillStyle = '#07020c'; ctx.fillRect(0, 0, W, H);
+  ctx.strokeStyle = '#123247'; ctx.lineWidth = 2; ctx.beginPath();
+  for (let i = 1; i < cols; i++) { ctx.moveTo(i * S, 0); ctx.lineTo(i * S, H); }
+  for (let i = 1; i < rows; i++) { ctx.moveTo(0, i * S); ctx.lineTo(W, i * S); }
+  ctx.stroke();
+
+  if (cherry) {
+    const x = (cherry[0] + .5) * S, y = (cherry[1] + .5) * S, r = 8 + (calm.matches ? 0 : Math.sin(now / 200));
+    glow(() => { ctx.beginPath(); ctx.moveTo(x - 10, y + 2); ctx.quadraticCurveTo(x - 4, y - 14, x + 8, y - 19); ctx.quadraticCurveTo(x + 12, y - 8, x + 11, y + 4); }, '#2fe07a', '#d5ffe4', 4);
+    for (const k of [-1, 1]) glow(() => { ctx.beginPath(); ctx.arc(x + k * 11, y + 11, r, 0, 7); }, '#ffe14a', '#fffbe0', 6);
+  }
+
+  // Ormens mittlinje. Bara huvudet och svansen glider, så att svängarna följer rutnätet.
+  const mix = (a, b) => [(a[0] + (b[0] - a[0]) * t + .5) * S, (a[1] + (b[1] - a[1]) * t + .5) * S];
+  const line = [mix(snake[1], snake[0]), ...snake.slice(1).map(p => mix(p, p)), mix(tail, snake.at(-1))];
+  const dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
+  const color = state === 'over' ? '#8d5a78' : '#ff2e88';
+  glow(() => {
+    ctx.beginPath(); ctx.moveTo(...line[0]);
+    for (let i = 1; i < line.length - 1; i++) ctx.arcTo(...line[i], ...line[i + 1], Math.min(S / 2, dist(line[i - 1], line[i]), dist(line[i], line[i + 1])));
+    ctx.lineTo(...line.at(-1));
+  }, color, state === 'over' ? '#d9b9ca' : '#ffe3f0', 20);
+  const [hx, hy] = line[0], [dx, dy] = direction;
+  dot(hx, hy, 20, color);
+  for (const k of [-1, 1]) {
+    dot(hx + dx * 5 + dy * k * 9, hy + dy * 5 + dx * k * 9, 6, '#fff');
+    dot(hx + dx * 7 + dy * k * 9, hy + dy * 7 + dx * k * 9, 3, '#14061d');
+  }
+
+  const burst = eaten && !calm.matches ? (now - eaten.at) / 450 : 1;
+  if (burst < 1) {
+    ctx.globalAlpha = 1 - Math.max(0, burst); ctx.strokeStyle = '#27e0ff'; ctx.lineWidth = 6;
+    ctx.beginPath(); ctx.arc((eaten.p[0] + .5) * S, (eaten.p[1] + .5) * S, 20 + Math.max(0, burst) * 70, 0, 7); ctx.stroke();
+    ctx.globalAlpha = 1;
+  }
+}
+function frame() {
+  const now = performance.now();
+  if (state === 'playing') t = calm.matches ? 1 : Math.min(1, (now - stepAt) / delay);
+  else if (state !== 'paused') t = 1;
+  draw(now);
+  requestAnimationFrame(frame);
+}
+
+$('start').addEventListener('click', play);
+$('pause').addEventListener('click', toggle);
+addEventListener('blur', pause);
+document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); });
+document.addEventListener('keydown', e => {
+  if (e.ctrlKey || e.metaKey || e.altKey) return;
+  const next = DIRECTIONS[e.key.length === 1 ? e.key.toLowerCase() : e.key];
+  if (next) { e.preventDefault(); turn(next); }
+  else if (e.key === ' ') { e.preventDefault(); if (!e.repeat) toggle(); }
+});
+
+// Man kan svepa var som helst på sidan.
+let touch = null;
+addEventListener('pointerdown', e => { touch = [e.clientX, e.clientY]; });
+addEventListener('pointermove', e => {
+  if (!touch) return;
+  const dx = e.clientX - touch[0], dy = e.clientY - touch[1];
+  if (Math.max(Math.abs(dx), Math.abs(dy)) < 24) return;
+  turn(Math.abs(dx) > Math.abs(dy) ? [Math.sign(dx), 0] : [0, Math.sign(dy)]);
+  touch = [e.clientX, e.clientY]; // tillåter flera svängar i samma svep
+});
+for (const type of ['pointerup', 'pointercancel']) addEventListener(type, () => { touch = null; });
+
+chooseGrid();
+pose();
+fit();
+// Pågående spel behåller sitt rutnät och skalas bara om.
+new ResizeObserver(() => { if (state === 'ready') { chooseGrid(); pose(); } fit(); }).observe(stage);
+frame();
+</script>
+</body>
+</html>
