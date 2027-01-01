@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="sv">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Snake</title>
+<style>
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; min-height: 100vh; padding: 16px;
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px;
+    background: #14261c; color: #f3efdf; font-family: system-ui, sans-serif;
+  }
+  h1 { margin: 0; font-size: 1.6rem; }
+  .game { width: min(92vw, 420px, 62vh); }
+  .score { display: flex; justify-content: space-between; margin-bottom: 8px; font-variant-numeric: tabular-nums; }
+  .board { position: relative; }
+  canvas { display: block; width: 100%; border-radius: 8px; touch-action: none; }
+  #overlay {
+    position: absolute; inset: 0; padding: 16px; border-radius: 8px;
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px;
+    background: #0d1a13d9; text-align: center;
+  }
+  #overlay[hidden] { display: none; }
+  #message { margin: 0; font-size: 1.2rem; }
+  button { font: inherit; font-weight: 600; padding: 12px 24px; border: 0; border-radius: 8px; background: #f2b134; color: #14261c; cursor: pointer; }
+  button:focus-visible { outline: 3px solid #f3efdf; outline-offset: 2px; }
+  .help { margin: 0; font-size: .9rem; color: #b9c9bb; text-align: center; }
+</style>
+</head>
+<body>
+<h1>Snake</h1>
+<div class="game">
+  <div class="score"><span>Poäng: <b id="score">0</b></span><span>Rekord: <b id="best">0</b></span></div>
+  <div class="board">
+    <canvas id="canvas" width="800" height="800" aria-label="Spelplan"></canvas>
+    <div id="overlay"><p id="message">Ät äpplena. Krocka inte!</p><button id="start">Starta</button></div>
+  </div>
+</div>
+<p class="help">Styr med piltangenterna eller WASD, eller svep på mobilen. Mellanslag pausar.</p>
+
+<script>
+// Ändra de här värdena för att göra spelet lättare eller svårare.
+const SIZE = 20;         // antal rutor per sida
+const START_SPEED = 150; // millisekunder per steg, lägre är snabbare
+const MIN_SPEED = 70;    // snabbaste möjliga tempo
+const SPEED_UP = 3;      // hur mycket snabbare det går per äpple
+
+const $ = id => document.getElementById(id);
+const canvas = $('canvas'), ctx = canvas.getContext('2d');
+const CELL = canvas.width / SIZE;
+const DIRECTIONS = {
+  ArrowUp: [0, -1], ArrowDown: [0, 1], ArrowLeft: [-1, 0], ArrowRight: [1, 0],
+  w: [0, -1], s: [0, 1], a: [-1, 0], d: [1, 0]
+};
+
+let snake, direction, queue, apple, score, timer;
+let state = 'ready'; // ready, playing, paused eller over
+let best = 0;
+try { best = Number(localStorage.getItem('snake-best')) || 0; } catch {}
+$('best').textContent = best;
+
+function reset() {
+  snake = [[10, 10], [9, 10], [8, 10]]; // huvudet ligger först
+  direction = [1, 0];
+  queue = [];
+  score = 0;
+  $('score').textContent = 0;
+  placeApple();
+}
+
+function placeApple() {
+  const free = [];
+  for (let x = 0; x < SIZE; x++)
+    for (let y = 0; y < SIZE; y++)
+      if (!snake.some(p => p[0] === x && p[1] === y)) free.push([x, y]);
+  apple = free[Math.floor(Math.random() * free.length)]; // undefined om planen är full
+}
+
+function turn(next) {
+  if (state !== 'playing' || queue.length >= 2) return;
+  const last = queue[queue.length - 1] || direction;
+  // Strunta i samma riktning och i att vända rakt bakåt.
+  if (next[0] === last[0] || next[1] === last[1]) return;
+  queue.push(next);
+}
+
+function step() {
+  direction = queue.shift() || direction;
+  const head = [snake[0][0] + direction[0], snake[0][1] + direction[1]];
+  const eats = head[0] === apple[0] && head[1] === apple[1];
+  // Svansen flyttar sig undan, om inte ormen växer.
+  const body = eats ? snake : snake.slice(0, -1);
+  const hitWall = head.some(v => v < 0 || v >= SIZE);
+  if (hitWall || body.some(p => p[0] === head[0] && p[1] === head[1])) return finish('Krock!');
+
+  snake = [head, ...body];
+  if (eats) {
+    $('score').textContent = ++score;
+    placeApple();
+    if (!apple) { draw(); return finish('Du vann!'); }
+  }
+  draw();
+  schedule();
+}
+
+function schedule() {
+  timer = setTimeout(step, Math.max(MIN_SPEED, START_SPEED - score * SPEED_UP));
+}
+
+function show(message, button) {
+  $('message').textContent = message;
+  $('start').textContent = button;
+  $('overlay').hidden = false;
+  $('start').focus();
+}
+
+function finish(text) {
+  state = 'over';
+  const record = score > best;
+  if (record) {
+    best = score;
+    $('best').textContent = best;
+    try { localStorage.setItem('snake-best', best); } catch {}
+  }
+  show(`${text} Du fick ${score} poäng.${record ? ' Nytt rekord!' : ''}`, 'Spela igen');
+}
+
+function play() {
+  if (state === 'playing') return;
+  if (state !== 'paused') reset();
+  state = 'playing';
+  $('overlay').hidden = true;
+  $('start').blur();
+  draw();
+  schedule();
+}
+
+function pause() {
+  if (state !== 'playing') return;
+  clearTimeout(timer);
+  state = 'paused';
+  show('Paus', 'Fortsätt');
+}
+
+function draw() {
+  for (let x = 0; x < SIZE; x++)
+    for (let y = 0; y < SIZE; y++) {
+      ctx.fillStyle = (x + y) % 2 ? '#274a35' : '#2b5039';
+      ctx.fillRect(x * CELL, y * CELL, CELL, CELL);
+    }
+  if (apple) {
+    ctx.fillStyle = '#e8503a';
+    ctx.beginPath();
+    ctx.arc((apple[0] + .5) * CELL, (apple[1] + .5) * CELL, CELL * .38, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  snake.forEach(([x, y], i) => {
+    ctx.fillStyle = i ? '#f2b134' : '#ffd877';
+    ctx.fillRect(x * CELL + 2, y * CELL + 2, CELL - 4, CELL - 4);
+  });
+  // Ögon på den sida av huvudet som pekar framåt.
+  const [hx, hy] = snake[0], [dx, dy] = direction;
+  ctx.fillStyle = '#14261c';
+  for (const side of [-1, 1]) {
+    ctx.beginPath();
+    ctx.arc((hx + .5 + dx * .2 + dy * side * .2) * CELL, (hy + .5 + dy * .2 + dx * side * .2) * CELL, CELL * .09, 0, Math.PI * 2);
+    ctx.fill();
+  }
+}
+
+$('start').addEventListener('click', play);
+document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); });
+document.addEventListener('keydown', e => {
+  if (e.ctrlKey || e.metaKey || e.altKey) return;
+  const next = DIRECTIONS[e.key.length === 1 ? e.key.toLowerCase() : e.key];
+  if (next) { e.preventDefault(); turn(next); }
+  else if (e.key === ' ') {
+    e.preventDefault();
+    if (!e.repeat) state === 'playing' ? pause() : play();
+  }
+});
+
+let touch = null;
+canvas.addEventListener('pointerdown', e => { touch = [e.clientX, e.clientY]; });
+canvas.addEventListener('pointermove', e => {
+  if (!touch) return;
+  const dx = e.clientX - touch[0], dy = e.clientY - touch[1];
+  if (Math.max(Math.abs(dx), Math.abs(dy)) < 24) return;
+  turn(Math.abs(dx) > Math.abs(dy) ? [Math.sign(dx), 0] : [0, Math.sign(dy)]);
+  touch = [e.clientX, e.clientY]; // tillåter flera svängar i samma svep
+});
+for (const type of ['pointerup', 'pointercancel']) addEventListener(type, () => { touch = null; });
+
+reset();
+draw();
+</script>
+</body>
+</html>
