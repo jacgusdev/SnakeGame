@@ -1,4 +1,4 @@
-# First-Try
+# SnakeGame
 
 Ett litet Snake-spel i neon för webbläsaren. Spelplanen anpassar sig efter fönstret.
 
