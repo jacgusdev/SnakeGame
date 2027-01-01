@@ -1,4 +1,4 @@
-# First-Try
+# SnakeGame
 
 Ett litet Snake-spel för webbläsaren, i en tecknad sommarträdgård.
 
